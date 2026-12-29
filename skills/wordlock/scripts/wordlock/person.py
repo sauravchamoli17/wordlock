@@ -156,13 +156,49 @@ def wall(rgb, mask, face):
     return round(float(np.abs(np.diff(cv2.blur(strip.reshape(1, -1), (9, 1)).ravel())).max() * 4 + strip.std() * 0.35), 1)
 
 
+def drop_wall(masks, thumbs):
+    """The model sometimes takes a piece of the room (a logo, a lamp) for the speaker, for a frame or a second.
+    What the room looks like is known from the frames where the same spot was room, so a spot that still looks
+    like it is room. Dark spots are left alone: dark hair in front of a dark wall looks the same too."""
+    if len(masks) < 10:
+        return masks
+    th, tw = thumbs[0].shape[:2]
+    low = np.array([cv2.resize(m, (tw, th), interpolation=cv2.INTER_AREA) for m in masks])
+    pics = np.array(thumbs, np.float32)
+    room = low < 25
+    often = room.mean(0) > 0.5
+    pics_room = np.where(room[..., None], pics, np.nan)
+    plate = np.zeros((th, tw, 3), np.float32)
+    if not often.any():
+        return masks
+    plate[often] = np.nanmedian(pics_room[:, often], axis=0)
+    known = often & (plate.max(-1) > 45)
+    out = []
+    for m, l, pic in zip(masks, low, pics):
+        off = np.abs(pic - plate).max(-1)
+        hit = cv2.morphologyEx((known & (l > 25) & (off < 14)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        if hit.any():
+            grown = cv2.dilate(hit, np.ones((5, 5), np.uint8)) & (often & (off < 28)).astype(np.uint8)
+            keep = 1 - cv2.resize(cv2.blur(np.maximum(hit, grown).astype(np.float32), (3, 3)), m.shape[::-1], interpolation=cv2.INTER_LINEAR)
+            m = (m * np.clip(keep * 1.6 - 0.6, 0, 1)).astype(np.uint8)
+        out.append(m)
+    return out
+
+
+def crumbs(mask, least=0.0012):
+    """Specks far too small to be a hand."""
+    n, lab, st, _ = cv2.connectedComponentsWithStats((mask > 12).astype(np.uint8))
+    small = [k for k in range(1, n) if st[k, 4] < least * mask.size]
+    return np.where(np.isin(lab, small), 0, mask).astype(np.uint8) if small else mask
+
+
 def scan(job):
     """One stretch of footage: write its matte, return a face and head-top per frame."""
     proxy, w, h, mw, mh, first, count, fps, out, want = job
     cv2.setNumThreads(1)
     tool = backend(want)
     wr = Writer(out, mw, mh, fps, gray=True)
-    rows, prev = [], None
+    rows, prev, masks, thumbs = [], None, [], []
     for rgb in frames(proxy, w, h, first, count, fps):
         small = cv2.resize(rgb, (mw, mh), interpolation=cv2.INTER_AREA)
         if tool is None:
@@ -176,7 +212,8 @@ def scan(job):
         m = soft / 255
         m = np.clip((m - 0.12) / 0.76, 0, 1)
         out_mask = (m * 255).astype(np.uint8)
-        wr.write(out_mask)
+        masks.append(out_mask)
+        thumbs.append(cv2.resize(small, (mw // 4, mh // 4), interpolation=cv2.INTER_AREA))
         face = max(faces, key=lambda f: f[2] * f[3]) if faces else None
         top = None
         if face:
@@ -185,5 +222,7 @@ def scan(job):
             hit = np.where(col > 0.4)[0]
             top = float(hit[0]) / mh if len(hit) else face[1]
         rows.append([*map(lambda v: round(float(v), 4), face), round(top, 4), wall(small, out_mask, face)] if face else None)
+    for m in drop_wall(masks, thumbs):
+        wr.write(crumbs(m))
     wr.close()
     return first, rows, tool.name if tool else "none"

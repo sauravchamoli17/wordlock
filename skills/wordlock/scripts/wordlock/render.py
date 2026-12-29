@@ -66,8 +66,8 @@ class Project:
         meta = d / "blocks.json"
         known = json.loads(meta.read_text()) if meta.exists() else {}
         src = file_id(self.proxy)
-        if known.get("source") != src or known.get("want") != want:
-            known = {"source": src, "want": want, "blocks": {}, "tool": None}
+        if known.get("source") != src or known.get("want") != want or known.get("v") != 2:
+            known = {"v": 2, "source": src, "want": want, "blocks": {}, "tool": None}
         todo = [b for b in need if str(b) not in known["blocks"] or not (d / f"{b}.mkv").exists()]
         if todo:
             print(f"Cutting out the speaker: {len(todo) * BLOCK / self.fps:.0f} s of footage", flush=True)
@@ -216,7 +216,7 @@ def join_frame(kind, p, a, b, W, H, step):
         paint = skia.Paint(AntiAlias=True)
         paint.setAlphaf(1 / (i + 1))                 # running average, so brightness never dips
         c.saveLayer(None, paint)
-        for img, z, al in ((b, 1 + (1 - q) * 0.35, 1.0), (a, 1 + 1.6 * q, max(0.0, 1 - max(0.0, q - 0.30) / 0.45))):
+        for img, z, al in ((b, 1 + (1 - q) * 0.35, 1.0), (a, 1 + 1.6 * q, max(0.0, 1 - max(0.0, q - 0.44) / 0.12))):
             m = skia.Paint(AntiAlias=True)
             m.setAlphaf(al)
             c.save()
@@ -340,6 +340,7 @@ def render(project, draft=False, want="auto"):
     save_json(project.work / ("draft.json" if draft else "final.json"), {
         "size": [plan["W"], plan["H"]], "fps": plan["fps"], "frames": plan["tl"].total, "tool": people["tool"],
         "timing": project.heard["timing"], "levels": levels, "over": over, "gone": gone, "marks": marks,
+        "spoken": [[round(w["t0"], 3), round(w["t1"], 3)] for w in plan["tl"].words],
         "notes": [f'{s.s["id"]}: {n}' for s in laid for n in s.notes],
         "scenes": [{"id": s["id"], "f0": s["f0"], "f1": s["f1"], "in": s["in"], "speaker": s["speaker"],
                     "body": [s["f0"] + (HALF if i and moving_in(s) else 0),

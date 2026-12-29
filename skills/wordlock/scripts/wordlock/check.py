@@ -10,6 +10,26 @@ from .media import Problem, frames, probe, save_json
 from .render import HALF, keeps, loudness, sheet
 
 
+def hanging(text, longest=1.5):
+    """Title words that stand there unfinished, waiting for the next word of their row."""
+    rows = [m for m in text if m["kind"] in ("title", "behind")]
+    return [(a, b) for a, b in zip(rows, rows[1:])
+            if a["scene"] == b["scene"] and abs(a["box"][3] - b["box"][3]) < 1 and b["at"] - a["at"] > longest]
+
+
+def unread(spoken, text, longest=3.0):
+    """The longest stretch of speech that puts no word on screen: most people watch with the sound off."""
+    shown, start, worst = sorted(m["at"] for m in text), None, None
+    for t0, t1 in spoken:
+        if any(abs(t0 - at) < 0.15 for at in shown):
+            start = None
+            continue
+        start = t0 if start is None else start
+        if t1 - start > longest and (worst is None or t1 - start > worst[1] - worst[0]):
+            worst = (start, t1)
+    return worst
+
+
 def near(img, ink):
     """Pixels that have the ink colour."""
     return (np.abs(img.astype(np.int16) - ink).max(2) < 62)
@@ -111,6 +131,12 @@ def check(project, draft=False):
         warn.append(f"Could not be measured in the picture, look at these: {', '.join(blind[:14])}")
     if dim:
         warn.append("Low contrast (use a plate, shade, or another place): " + "; ".join(dim[:8]))
+
+    for a, b in hanging(text):
+        warn.append(f'{a["scene"]}: "{a["text"]}" waits {b["at"] - a["at"]:.1f} s for "{b["text"]}". Give the line "on", or shorten it')
+    quiet = unread(info.get("spoken", []), text)
+    if quiet:
+        warn.append(f"Without sound there is nothing to read for {quiet[1] - quiet[0]:.1f} s, from {quiet[0]:.1f} s. Turn captions on there")
 
     # 2. The face, the edges, the words
     over = {k: v for k, v in info["over"].items() if v > 0.06}

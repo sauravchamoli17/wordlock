@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/wordlock/scripts"))
 
-from wordlock import check, engine, listen, render, spec  # noqa: E402
+from wordlock import check, engine, listen, person, render, spec  # noqa: E402
 from wordlock.media import Problem  # noqa: E402
 
 SAID = "so um the first rule is keep an open mind and the second rule is keep going".split()
@@ -86,6 +86,54 @@ class Captions(unittest.TestCase):
     def test_a_long_phrase_is_split_evenly(self):
         self.assertEqual([len(p) for p in engine.even(list(range(7)), 6)], [4, 3])
         self.assertEqual([len(p) for p in engine.even(list(range(6)), 6)], [6])
+
+    def test_two_caption_rows_are_about_equally_wide(self):
+        rows = engine.balanced("which means that it can".split(), lambda ws: len(" ".join(ws)), 20, 4)
+        self.assertEqual(rows, [["which", "means"], ["that", "it", "can"]])
+
+    def test_the_new_background_does_not_show_the_old_room_at_the_edge(self):
+        import numpy as np
+        pic = np.zeros((60, 60, 4), np.uint8)
+        pic[..., 3], pic[:, 30:, :3] = 255, 200                       # a light speaker in front of a black room
+        soft = np.tile((np.clip((np.arange(60) - 24) / 10, 0, 1) * 255).astype(np.uint8), (60, 1))
+        out = engine.clean_edge(pic, soft)
+        self.assertGreater(out[30, 28, 0], 150)
+        self.assertEqual(out[30, 25, 3], 0)
+        self.assertEqual(out[30, 50].tolist(), [200, 200, 200, 255])
+
+
+class Titles(unittest.TestCase):
+    def test_a_line_starts_where_the_whole_line_is_said(self):
+        heard = "understand the ionized portion of the atmosphere the ionosphere as well".split()
+        self.assertEqual(spec.said_at(heard, ["the", "ionosphere"], 0, len(heard)), 7)
+        self.assertEqual(spec.said_at(heard, ["portion", "ionosphere"], 0, len(heard)), 3)
+        self.assertEqual(spec.said_at(heard, ["nowhere"], 2, len(heard)), 2)
+
+
+class Quality(unittest.TestCase):
+    def test_a_piece_of_the_wall_is_not_the_speaker_but_a_hand_is(self):
+        import numpy as np
+        wall = np.full((40, 60, 3), 120, np.uint8)
+        pics, masks = [wall.copy() for _ in range(20)], [np.zeros((160, 240), np.uint8) for _ in range(20)]
+        masks[7][40:80, 40:100] = 255                                  # the logo on the wall, for one frame
+        masks[12][40:80, 40:100], pics[12][10:20, 10:25] = 255, 200    # a hand in front of it, for one frame
+        out = person.drop_wall(masks, pics)
+        self.assertEqual(out[7].max(), 0)
+        self.assertEqual(out[12][60, 70], 255)
+        out[12][5, 5] = 255
+        clean = person.crumbs(out[12])
+        self.assertEqual((clean[5, 5], clean[60, 70]), (0, 255))
+
+    def test_a_title_that_hangs_unfinished_is_reported(self):
+        def m(text, at, base=100):
+            return {"scene": "a", "text": text, "at": at, "kind": "title", "box": [0, 50, 10, base]}
+        self.assertEqual(len(check.hanging([m("the", 1), m("ionosphere", 4)])), 1)
+        self.assertEqual(check.hanging([m("the", 1), m("ionosphere", 1.4), m("next row", 5, 200)]), [])
+
+    def test_speech_with_nothing_to_read_is_reported(self):
+        said = [[k * 0.5, k * 0.5 + 0.4] for k in range(20)]
+        self.assertIsNone(check.unread(said, [{"at": k * 0.5} for k in range(0, 20, 3)]))
+        self.assertEqual(check.unread(said, [{"at": 0.0}, {"at": 0.5}, {"at": 9.5}])[0], 1.0)
 
 
 class Edits(unittest.TestCase):

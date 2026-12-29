@@ -13,9 +13,6 @@
   "enter": "fade",
   "max_still": 4.0,
   "depth": 0.3,
-  "caption": {
-   "size": 50
-  },
   "sound": false,
   "fonts": {
    "serif": "InterTight-Medium.ttf"
@@ -51,7 +48,6 @@
    "at": "because that's",
    "speaker": "card",
    "window": "bottom",
-   "captions": false,
    "elements": [
     {
      "type": "list",
@@ -102,7 +98,6 @@
    "at": "that can affect",
    "speaker": "cutout",
    "background": "paper",
-   "captions": false,
    "camera": {
     "size": "wide",
     "move": "pull",

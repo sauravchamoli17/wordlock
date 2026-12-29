@@ -59,7 +59,7 @@ def whisper(audio16, model="small", lang=None):
             if words and re.match(r"[.,]\d", w.word.strip()) and re.search(r"\d$", words[-1]["text"]):      # "22" ",000"
                 words[-1].update(text=words[-1]["text"] + w.word.strip(), end=float(w.end))
             elif norm(w.word):
-                words.append({"text": w.word.strip(), "start": float(w.start), "end": float(w.end)})
+                words.append({"text": re.sub(r"^[-\u2013]+(?=[^\W\d])", "", w.word.strip()), "start": float(w.start), "end": float(w.end)})
     return words, info.language
 
 

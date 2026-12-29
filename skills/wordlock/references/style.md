@@ -24,7 +24,7 @@ Mixing everything makes a mess. One reference leads; the others lend one thing e
   "fonts": {"display": "InterTight-Bold.ttf", "body": "InterTight-Medium.ttf",
             "serif": "InstrumentSerif-Italic.ttf", "condensed": "Archivo-CondensedExtraBold.ttf"},
   "title_role": "display", "title_case": "as-is", "title_max": 230, "enter": "letters", "radius": 36,
-  "caption": {"show": true, "place": "below", "size": 56, "case": "lower", "plate": null, "shadow": true},
+  "caption": {"show": true, "place": "below", "size": 64, "case": "lower", "plate": null, "shadow": true},
   "grade": {"exposure": 1.0, "contrast": 1.0, "saturation": 1.0},
   "depth": 0.45, "max_still": 2.6, "sound": false
 }

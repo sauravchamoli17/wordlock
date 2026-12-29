@@ -20,7 +20,7 @@ STYLE = {
     "fonts": {"display": "InterTight-Bold.ttf", "body": "InterTight-Medium.ttf",
               "serif": "InstrumentSerif-Italic.ttf", "condensed": "Archivo-CondensedExtraBold.ttf"},
     "title_role": "display", "title_case": "as-is", "title_max": 230, "enter": "letters", "radius": 36,
-    "caption": {"show": True, "place": "below", "size": 56, "case": "lower", "plate": None, "shadow": True},
+    "caption": {"show": True, "place": "below", "size": 64, "case": "lower", "plate": None, "shadow": True},
     "grade": {"exposure": 1.0, "contrast": 1.0, "saturation": 1.0},
     "depth": 0.45, "max_still": 2.6, "sound": False,
 }
@@ -256,6 +256,23 @@ def spoken(text, tl, s, ok=False):
             s["unsaid"].append(t)
 
 
+def said_at(heard, want, lo, hi):
+    """Where a line is said. "the ionosphere" is not the first "the" in the scene, but the one before "ionosphere":
+    of all places its first word is said, take the one where the rest follows closest."""
+    want, best = [t for t in want if t], None
+    for k in range(lo, hi):
+        if not want or heard[k] != want[0]:
+            continue
+        at, found = k, 1
+        for t in want[1:]:
+            nxt = next((j for j in range(at + 1, min(hi, at + 8)) if heard[j] == t), None)
+            if nxt is not None:
+                at, found = nxt, found + 1
+        if best is None or (found, k - at) > best[0]:
+            best = ((found, k - at), k)
+    return best[1] if best else lo
+
+
 def lines(e, tl, s, t0, when, label, bad):
     text = e.get("text")
     text = text if isinstance(text, list) else [text] if text else []
@@ -268,6 +285,8 @@ def lines(e, tl, s, t0, when, label, bad):
         if ln.get("on") or (e.get("on") and not out):
             base, at = when(ln.get("on") or e["on"], f"{label}, on")
             last = base
+        else:
+            at = said_at([norm(w["text"]) for w in tl.words], [norm(t) for t in ln["text"].split()], at, s["k1"])
         for j, tok in enumerate(ln["text"].split()):
             k = next((k for k in range(at, s["k1"]) if norm(tl.words[k]["text"]) == norm(tok)), None) if norm(tok) else None
             if k is not None and (base is None or k <= at + 6):

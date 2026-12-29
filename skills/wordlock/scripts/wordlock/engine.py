@@ -161,6 +161,42 @@ def cover(c, img, box, zoom=1.0, x=0.5, y=0.4, p=None):
     c.drawImageRect(img, src, box, SMOOTH, p or skia.Paint(AntiAlias=True))
 
 
+def clean_edge(rgba, matte):
+    """For a speaker on a new background: the soft edge still holds the old room, seen as a dark or light rim.
+    Take the edge colour from the solid part next to it, and draw the edge in a little."""
+    m = matte.astype(np.float32) / 255
+    a = np.clip((m - 0.22) / 0.66, 0, 1)
+    a = a * a * (3 - 2 * a)
+    out = rgba.copy()
+    ys, xs = np.where((m > 0.02) & (m < 0.95))
+    if len(ys):
+        r = max(4, int(0.012 * rgba.shape[0])) * 2 + 1
+        y0, y1, x0, x1 = max(0, ys.min() - r), ys.max() + r + 1, max(0, xs.min() - r), xs.max() + r + 1
+        part, pm = rgba[y0:y1, x0:x1, :3].astype(np.float32), m[y0:y1, x0:x1]
+        solid = (pm > 0.95).astype(np.float32)
+        near = cv2.blur(cv2.blur(solid, (r, r)), (r, r))
+        fill = cv2.blur(cv2.blur(part * solid[..., None], (r, r)), (r, r)) / np.maximum(near, 1e-3)[..., None]
+        w = np.clip((0.95 - pm) / 0.6, 0, 1) * np.clip(near / 0.02, 0, 1)
+        out[y0:y1, x0:x1, :3] = np.clip(part + (fill - part) * w[..., None], 0, 255)
+    out[..., 3] = a * 255
+    return out
+
+
+def balanced(words, measure, limit, most):
+    """Caption rows of about the same width: no row that is one lost word."""
+    rows, cur = [], []
+    for w in words:
+        if cur and (measure(cur + [w]) > limit or len(cur) >= most):
+            rows.append(cur)
+            cur = []
+        cur.append(w)
+    rows.append(cur)
+    if len(rows) != 2:
+        return rows
+    k = min(range(1, len(words)), key=lambda k: max(measure(words[:k]), measure(words[k:])))
+    return [words[:k], words[k:]]
+
+
 def even(phrase, most):
     """Split a long phrase into parts of about the same length, so no part is one lost word."""
     n = math.ceil(len(phrase) / most)
@@ -180,7 +216,7 @@ class Scene:
         self.people, self.notes, self.marks = people, [], []
         self.pics, self.mods = {}, {}
         self.safe = self.safe_area()
-        self.drop = 0.0
+        self.drop, self.shrink = 0.0, 1.0
         self.frame_camera()
         for n, e in enumerate(scene["elements"]):
             e["n"] = n
@@ -208,12 +244,14 @@ class Scene:
             faces = [p["rows"][str(f)] for f in fr if p["rows"].get(str(f))]
             f = np.append(np.median(np.array(faces), 0)[:5], np.percentile([r[5] for r in faces], 90)) if faces else np.array([0.42, 0.2, 0.16, 0.22, 0.15, 99])
             jump = 1.0 if order % 2 == 0 else 1.075      # a punch-in hides the jump where words were cut
-            z = base * zoom * jump
+            z = base * zoom * jump * self.shrink
             cx, cy = (f[0] + f[2] / 2) * self.sw, (f[1] + f[3] / 2) * self.sh
             ax = 0.5 + (0 if self.tall else 0) + s["camera"]["x"]
             ay = (0.40 if self.tall else 0.42) + s["camera"]["y"]
             tx = min(0, max(self.W - self.sw * z, ax * self.W - cx * z))
             ty = min(0, max(self.H - self.sh * z, ay * self.H - cy * z)) + self.drop * self.H
+            if self.shrink < 1:                          # cut out and smaller: stand on the bottom edge, face where it was across
+                tx, ty = ax * self.W - cx * z, max(ty, self.H - self.sh * z)
             self.shots[k] = {"z": z, "tx": tx, "ty": ty, "px": cx * z + tx, "py": cy * z + ty,
                              "face": (f[0] * self.sw * z + tx, f[1] * self.sh * z + ty, f[2] * self.sw * z, f[3] * self.sh * z),
                              "top": f[4] * self.sh * z + ty, "seen": bool(faces), "wall": f[5]}
@@ -234,7 +272,13 @@ class Scene:
         W, H, side = self.W, self.H, self.s["window"]
         if self.tall:
             y = {"top": 0.125 * H, "bottom": 0.455 * H}.get(side, 0.455 * H)
-            return rect(0.075 * W, y, 0.79 * W, 0.335 * H)
+            x, w, h = 0.075 * W, 0.79 * W, 0.335 * H
+            if H / W <= 1.6:                             # a feed post: no buttons on top, so use the whole height
+                x, y, w, h = 0.05 * W, 0.06 * H if side == "top" else 0.40 * H, 0.90 * W, 0.42 * H
+            cap = self.s["captions"]
+            if cap["show"] and side != "top":            # leave two lines for captions under the window
+                h = min(h, self.safe[3] - y - 2.75 * 1.16 * cap["size"] * self.u)
+            return rect(x, y, w, h)
         x = {"left": 0.05 * W, "right": 0.56 * W}.get(side, 0.56 * W)
         return rect(x, 0.12 * H, 0.39 * W, 0.76 * H)
 
@@ -246,6 +290,16 @@ class Scene:
         g = {"push": a * e, "pull": a * (1 - e)}.get(cam["move"], 0.0 if cam["move"] == "hold" else a)
         dx = {"drift-left": -1, "drift-right": 1}.get(cam["move"], 0) * (e - 0.5) * a * self.W * 0.6
         return g, dx
+
+    def behind(self, t):
+        """How a title behind the head moves: between the room and the speaker."""
+        g, dx = self.camera(t)
+        z = 1 + g * (1 + self.st["depth"] * 0.5)
+        m = skia.Matrix()
+        m.setTranslate(self.pivot[0] + dx, self.pivot[1])
+        m.preScale(z, z)
+        m.preTranslate(-self.pivot[0], -self.pivot[1])
+        return m
 
     def matrix(self, n, layer):
         """layer 0 = the room, 1 = the speaker."""
@@ -265,38 +319,49 @@ class Scene:
 
     # ---------- layout ----------
 
+    def chin(self):
+        return self.face[1] + self.face[3] * 1.08
+
     def rooms(self):
         """Framings to try for something behind the head: as shot, then lower with the plain wall above extended."""
         yield
-        if self.drop == 0 and (self.s["speaker"] == "cutout" or all(q["wall"] < 9 for q in self.shots.values())):
-            for d in (0.04, 0.08, 0.12, 0.16, 0.20, 0.24):
-                self.drop = d
+        cutout, steps = self.s["speaker"] == "cutout", [(d, 1.0) for d in (0.04, 0.08, 0.12, 0.16, 0.20, 0.24)]
+        if cutout:                                       # nothing behind to line up with, so the speaker can also stand further back
+            steps = [(0, 0.93), (0, 0.86), (0.04, 0.86), (0, 0.79), (0.04, 0.79), (0.08, 0.79), (0.12, 0.79), (0.12, 1.0), (0.20, 1.0)]
+        if self.drop == 0 and self.shrink == 1 and (cutout or all(q["wall"] < 9 for q in self.shots.values())):
+            for self.drop, self.shrink in steps:
                 self.__dict__.pop("_cover", None)
                 self.frame_camera()
+                cap = self.s["captions"]
+                if cap["show"] and self.chin() + 1.25 * cap["size"] * self.u > self.safe[3]:
+                    continue                             # no room left for the captions under the chin
                 yield
-            self.drop = 0.0
+            self.drop, self.shrink = 0.0, 1.0
             self.__dict__.pop("_cover", None)
             self.frame_camera()
 
     def hidden(self, box):
-        """Share of a box that the speaker covers, measured on the matte across the scene."""
+        """Share of a box behind the head that the speaker covers while the element is up. People sway, and the camera
+        moves them more than the title, so this takes the worse moments, not the average."""
         if self.people["cover"] is None:
             return 0.0
         if not hasattr(self, "_cover"):
-            acc, k = None, 0
-            fr = range(self.s["f0"], self.s["f1"])
-            for n in list(fr)[:: max(1, len(fr) // 8)]:
-                src = self.plan["tl"].source(n)
-                m = self.people["cover"](src)
+            seen = []
+            f0 = self.s["f0"]
+            a = min(self.s["f1"] - 1, f0 + max(0, round(self.during[0] * self.fps)))
+            b = max(a + 1, min(self.s["f1"], f0 + round(self.during[1] * self.fps)))
+            for n in sorted({a + round(k * (b - 1 - a) / 9) for k in range(10)}):
+                m = self.people["cover"](self.plan["tl"].source(n))
                 if m is None:
                     continue
-                q = self.matrix(n - self.s["f0"], 1)
+                back = skia.Matrix()
+                if not self.behind(n / self.fps - f0 / self.fps).invert(back):
+                    continue
+                q = skia.Matrix.Concat(back, self.matrix(n - f0, 1))
                 k0 = self.sw / m.shape[1]
                 M = np.array([[q.getScaleX() * k0, 0, q.getTranslateX()], [0, q.getScaleY() * k0, q.getTranslateY()]], np.float64) / 4
-                w = cv2.warpAffine(m, M, (self.W // 4, self.H // 4), flags=cv2.INTER_AREA)
-                acc = w.astype(np.float32) if acc is None else acc + w
-                k += 1
-            self._cover = acc / (255 * max(k, 1)) if acc is not None else None
+                seen.append(cv2.warpAffine(m, M, (self.W // 4, self.H // 4), flags=cv2.INTER_AREA))
+            self._cover = np.percentile(np.array(seen), 80, axis=0).astype(np.float32) / 255 if seen else None
         if self._cover is None:
             return 0.0
         x0, y0, x1, y1 = [int(v / 4) for v in box]
@@ -304,6 +369,8 @@ class Scene:
         return float(part.mean()) if part.size else 0.0
 
     def plan_title(self, e):
+        self.during = (e["on"], e["end"])
+        self.__dict__.pop("_cover", None)
         W, H, u = self.W, self.H, self.u
         x0, y0, x1, y1 = self.safe
         place = e.get("place", "behind" if self.s["speaker"] in ("full", "cutout") else "top")
@@ -435,7 +502,7 @@ class Scene:
                                    if self.s["speaker"] == "card" else "center")
         n = len(e["items"])
         if self.tall:
-            box = {"top": (x0, y0 + 0.01 * H, x1, 0.435 * H), "bottom": (x0, 0.49 * H, x1, y1)}.get(place, (x0, 0.2 * H, x1, 0.8 * H))
+            box = {"top": (x0, y0 + 0.01 * H, x1, self.box.top() - 0.02 * H if self.s["speaker"] == "card" and self.s["window"] == "bottom" else 0.435 * H), "bottom": (x0, 0.49 * H, x1, y1)}.get(place, (x0, 0.2 * H, x1, 0.8 * H))
         else:
             box = {"left": (x0, 0.14 * H, 0.49 * W, 0.86 * H), "right": (0.51 * W, 0.14 * H, x1, 0.86 * H)}.get(place, (0.18 * W, 0.12 * H, 0.82 * W, 0.88 * H))
         used = max((q["bottom"] for q in self.s["elements"] if q.get("units")), default=0)
@@ -458,6 +525,8 @@ class Scene:
                       self.back_ink(), "list", e["end"], True, f.getMetrics().fCapHeight)
 
     def plan_counter(self, e):
+        self.during = (e["on"], e["end"])
+        self.__dict__.pop("_cover", None)
         role = e.get("role") or self.st["title_role"]
         text = f'{e.get("prefix", "")}{self.number(e, e["to"])}{e.get("suffix", "")}'
         x0, y0, x1, y1 = self.safe
@@ -544,15 +613,19 @@ class Scene:
             return
         t0 = s["f0"] / self.fps
         shown = {w["k"] for e in s["elements"] if e.get("lines") for ln in e["lines"] for w in ln["words"] if w["k"] is not None}
-        said = {norm(x) for e in s["elements"] if e["type"] == "list" for it in e["items"] for x in it["text"].split()}
         words = self.plan["tl"].words[s["k0"]:s["k1"]]
+        for e in s["elements"]:                            # the counter shows its number, so the caption need not
+            if e["type"] == "counter" and e.get("k") is not None:
+                on = [norm(x) for x in f'{e.get("prefix", "")}{self.number(e, e["to"])}{e.get("suffix", "")}'.split()]
+                near = range(max(s["k0"], e["k"] - 4), min(s["k1"], e["k"] + 5))
+                shown |= {k for k in near if norm(words[k - s["k0"]]["text"]) in on}
         phrase, prev = [], None
         for k, w in enumerate(words, s["k0"]):
             brk = prev and (re.search(r"[.!?,;:]$", prev["text"]) or w["t0"] - prev["t1"] > 0.35)
             if brk and phrase:
                 self.phrases.append(phrase)
                 phrase = []
-            if k not in shown and not (said and norm(w["text"]) in said):
+            if k not in shown:
                 phrase.append({"text": cased(w["text"], cap["case"]), "on": w["t0"] - t0, "off": w["t1"] - t0})
             elif phrase:                                   # the title says this word: the caption steps aside
                 self.phrases.append(phrase)
@@ -561,7 +634,7 @@ class Scene:
         if phrase:
             self.phrases.append(phrase)
         self.phrases = [part for ph in self.phrases for part in even(ph, cap.get("words", 6))]
-        out = []
+        out, todo = [], list(self.phrases)
         f = font(self.st["fonts"]["body"], cap["size"] * u, self.root)
         x0, y0, x1, y1 = self.safe
         fx, fy, fw, fh = self.face
@@ -571,21 +644,16 @@ class Scene:
         beside = self.s["speaker"] == "card" and not self.tall
         if beside:
             left, right = (x0, self.box.left() - 0.03 * self.W) if self.s["window"] == "right" else (self.box.right() + 0.03 * self.W, x1)
-        for n, ph in enumerate(self.phrases):
-            end = self.phrases[n + 1][0]["on"] - LEAD if n + 1 < len(self.phrases) else self.dur
+        while todo:
+            ph = todo.pop(0)
+            end = todo[0][0]["on"] - LEAD if todo else self.dur
             later = [w["t0"] - t0 for w in words if w["t0"] - t0 > ph[-1]["on"] + 0.01]
             end = min([end, ph[-1]["off"] + 0.7] + [x - LEAD for x in later[:1]])
             if len(ph) <= 2 and len(self.phrases) + len(shown) > 1 and all(len(norm(w["text"])) <= 3 for w in ph):
                 continue                                    # scraps such as "is a" around a title
             side = place in ("left", "right")
             limit = 0.30 * self.W if side else right - left
-            rows, cur = [], []
-            for w in ph:
-                if cur and (f.measureText(" ".join(q["text"] for q in cur + [w])) > limit or len(cur) >= (2 if side else 4)):
-                    rows.append(cur)
-                    cur = []
-                cur.append(w)
-            rows.append(cur)
+            rows = balanced(ph, lambda ws: f.measureText(" ".join(q["text"] for q in ws)), limit, 2 if side else 4)
             if side:
                 y = fy + fh * 0.45
             elif place == "bottom":
@@ -593,11 +661,16 @@ class Scene:
             else:
                 y = min(max(fy + fh * 1.22, 0.60 * self.H), y1 - lh * 3)
             if self.s["speaker"] == "card":
-                y = y1 - lh * len(rows) if beside else min(self.box.bottom() + 0.55 * lh, y1 - lh * len(rows))
+                y = y1 - lh * max(2, len(rows)) if beside else min(self.box.bottom() + 0.55 * lh, y1 - lh * len(rows))
             if not side:
                 wide = max(f.measureText(" ".join(q["text"] for q in r)) for r in rows)
                 y = self.clear_of(y, lh * len(rows), ph[0]["on"], end, ((left + right - wide) / 2, (left + right + wide) / 2))
-                if y is None:                               # nowhere left: the picture carries this line
+                if y is None and len(rows) > 1:             # two lines do not fit: say it in two shorter ones
+                    half = math.ceil(len(ph) / 2)
+                    todo[:0] = [ph[:half], ph[half:]]
+                    continue
+                if y is None:
+                    self.notes.append("no room for the caption \"" + " ".join(w["text"] for w in ph) + "\": move or shorten what is under the face")
                     continue
             for r in rows:
                 width = f.measureText(" ".join(q["text"] for q in r))
@@ -634,9 +707,9 @@ class Scene:
                 block(x0, e["y"], x1, e["y"] + e["step"] * len(e["items"]))
         if self.s["speaker"] == "card":
             block(self.box.left(), self.box.top(), self.box.right(), self.box.bottom())
-        chin = self.face[1] + self.face[3] * 1.08 if self.s["speaker"] in ("full", "cutout") else y0
-        for top in [y] + [q + gap for _, q in busy] + [p - gap - h for p, _ in busy]:
-            if top >= chin and top + h <= y1 + 1 and all(top + h <= p or top >= q for p, q in busy):
+        chin = self.chin() if self.s["speaker"] in ("full", "cutout") else y0
+        for top in [y] + [q + gap for _, q in busy] + [chin] + [p - gap - h for p, _ in busy] + [y1 - h]:      # after a title, so it reads on
+            if top >= chin and top + h <= y1 + 1 and all(top + h <= p - gap * 0.6 or top >= q + gap * 0.6 for p, q in busy):
                 return top
         return None
 
@@ -667,11 +740,7 @@ class Scene:
         size0 = e["units"][0]["size"]
         c.save()
         if e["place"] == "behind":                        # sits between the room and the speaker, and moves like it
-            g, dx = self.camera(t)
-            z = 1 + g * (1 + self.st["depth"] * 0.5)
-            c.translate(self.pivot[0] + dx, self.pivot[1])
-            c.scale(z, z)
-            c.translate(-self.pivot[0], -self.pivot[1])
+            c.concat(self.behind(t))
         if out:
             c.translate(0, -out * size0 * 0.3)
         done = set()
@@ -680,10 +749,11 @@ class Scene:
             t0 = w["on"] - LEAD
             if ln.get("plate") and id(ln) not in done:
                 done.add(id(ln))
-                p = span(t, ln["words"][0]["on"] - LEAD - 0.03, 0.26)
-                if p > 0:
-                    x, y, width, h = q["row"]
-                    pad = q["size"] * 0.14
+                x, y, width, h = q["row"]
+                pad = q["size"] * 0.14
+                far = [v["box"][2] - x for v in e["units"] if v["ln"] is ln]       # the plate opens word by word
+                p = sum((b - a) / far[-1] * span(t, v["on"] - LEAD - 0.03, 0.22) for a, b, v in zip([0] + far, far, ln["words"]))
+                if p > 1e-3:
                     col = self.st["plate"] if ln["plate"] is True else self.st.get(ln["plate"], ln["plate"])
                     c.drawRect(rect(x - pad, y, (width + 2 * pad) * p, h), paint(col, 1 - out))
             if t < t0 - 0.025:
@@ -773,11 +843,7 @@ class Scene:
         a = min(1, (t - a0) / 0.12) * (1 - out)
         c.save()
         if e["place"] == "behind":
-            g, dx = self.camera(t)
-            z = 1 + g * (1 + self.st["depth"] * 0.5)
-            c.translate(self.pivot[0] + dx, self.pivot[1])
-            c.scale(z, z)
-            c.translate(-self.pivot[0], -self.pivot[1])
+            c.concat(self.behind(t))
         exact = v * 10 ** e.get("decimals", 0)
         off = exact - round(exact)                  # how far the last digit is from resting, so it always stops level
         for i, (ch, gx, _) in enumerate(pos):
@@ -906,13 +972,17 @@ class Scene:
                 continue
             ink = self.caption_ink()
             if cap.get("shadow") and not cap.get("plate") and rgb(ink).mean() > 140:
-                blur = skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 9 * self.u)
-                for w in ph["words"]:
-                    p = span(t, w["on"] - LEAD, 0.14)
-                    if p > 0:
-                        sh = paint("#000000", 0.62 * p)
-                        sh.setMaskFilter(blur)
-                        c.drawString(w["text"], w["x"], w["y"] + 2 * self.u, self.cap_font, sh)
+                busy = "image" in (self.s["background"] or {}) or "video" in (self.s["background"] or {}) or any(
+                    e["type"] == "media" and e["on"] - LEAD <= t < e["end"] or "shrink" in e and e["on"] - LEAD <= t < e["shrink"] + 0.3
+                    for e in self.s["elements"])
+                for size, dark in ((22, 0.75), (7, 0.8)) if busy else ((9, 0.62),):      # a picture needs more under the words
+                    blur = skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, size * self.u)
+                    for w in ph["words"]:
+                        p = span(t, w["on"] - LEAD, 0.14)
+                        if p > 0:
+                            sh = paint("#000000", dark * p)
+                            sh.setMaskFilter(blur)
+                            c.drawString(w["text"], w["x"], w["y"] + 2 * self.u, self.cap_font, sh)
             if cap.get("plate"):
                 for r in ph["rows"]:
                     if t >= r[0]["on"] - LEAD:                # no plate for a line nobody has started to say
@@ -1018,17 +1088,22 @@ class Scene:
         if cut and matte is not None:
             if matte.shape != rgba.shape[:2]:
                 matte = cv2.resize(matte, (rgba.shape[1], rgba.shape[0]), interpolation=cv2.INTER_LINEAR)
-            cutout = rgba.copy()
-            cutout[..., 3] = matte
+            cutout = clean_edge(rgba, matte) if s["background"] else rgba.copy()
+            if not s["background"]:
+                cutout[..., 3] = matte
             c.save()
             c.concat(self.matrix(n, 1))
             c.drawImage(skia.Image.fromarray(cutout, copy=False), 0, 0, SAMPLE, look)
             c.restore()
         elif cut and s["background"]:
             raise Problem(f'Scene {s["id"]}: placing the speaker on a background needs a cut-out tool. Run: wl.py setup')
-        if s["speaker"] == "card":
-            self.draw_window(c, t, n, photo, look, came_from)
         sheet = self.layer(front, t, captions=True) if front or self.phrases else None
+        if s["speaker"] == "card":
+            opening = self.shrunk(t, came_from) < 0.985
+            if opening and sheet is not None:              # the window is still leaving: it uncovers the words, never sits under them
+                c.drawImage(sheet, 0, 0)
+                sheet = None
+            self.draw_window(c, t, n, photo, look, came_from)
         over = 0.0
         if sheet is not None:
             c.drawImage(sheet, 0, 0)
@@ -1036,11 +1111,13 @@ class Scene:
                 over = self.on_face(sheet, t)
         return surf, over
 
+    def shrunk(self, t, came_from):
+        """How far the full picture has shrunk into its window."""
+        return land((t + 0.02) / 0.5) if self.s["in"] == "morph" and came_from == "full" else 1.0
+
     def draw_window(self, c, t, n, photo, look, came_from):
         """The speaker in a rounded window. With "in": "morph" the full picture shrinks into it."""
-        q = 1.0
-        if self.s["in"] == "morph" and came_from == "full":
-            q = glide((t + 0.02) / 0.5)
+        q = self.shrunk(t, came_from)
         b = self.box
         box = rect(b.left() * q, b.top() * q, self.W + (b.width() - self.W) * q, self.H + (b.height() - self.H) * q)
         r = self.st["radius"] * self.u * q

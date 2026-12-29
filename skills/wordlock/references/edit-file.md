@@ -49,7 +49,7 @@ Jump cuts hide themselves: every second piece is punched in slightly.
 | `camera.move` | `push`, `pull`, `hold`, `drift-left`, `drift-right`. The room moves less than the person: that is the depth |
 | `camera.x`, `camera.y` | Shift the framing, as a fraction of the screen, such as `0.1` |
 | `in` | How it arrives: `cut`, `whip-left`, `whip-right`, `whip-up`, `zoom`, or `morph` (the full shot shrinks into the window) |
-| `captions` | `true`, `false`, or a place: `below`, `bottom`, `left`, `right` |
+| `captions` | `true`, `false`, or a place: `below`, `bottom`, `left`, `right`. They move out of the way of titles and cards, and leave out words that a title or counter already shows |
 | `shade` | `true` or 0 to 1. Darkens top and bottom so text reads on a bright shot |
 
 Use one kind of transition for most changes and keep `zoom` or a whip for turning points. Plain cuts are fine.
@@ -64,7 +64,7 @@ Every element needs `on` (a title and a list find their own words). `until` is o
  "text": ["Creativity", {"text": "is not random", "role": "serif", "plate": true, "mark": "underline"}]}
 ```
 - `place`: `behind`, `above`, `below`, `top`, `bottom`, `center`, `left`, `right`. Behind looks for a height where the head overlaps the words and every letter can still be read. On a plain wall, or with `"speaker": "cutout"`, it adds headroom if there is none.
-- Per line: `role` (`display`, `serif`, `condensed`, `body`), `plate`, `scale`, `color`, `fill` (stretch to full width), `case`, `mark`, `on`.
+- Per line: `role` (`display`, `serif`, `condensed`, `body`), `plate`, `scale`, `color`, `fill` (stretch to full width), `case`, `mark`, `on`. A line starts where the whole line is said, so "the ionosphere" does not land on an earlier "the". A plate opens word by word. A `mark` in the colour of the clothes behind it disappears: use a plate there.
 - `enter`: `letters` rise, `slide`, `slam`, `fade`.
 - Keep it to 1 to 5 words. Words that were not said fail the check; add `"unsaid_ok": true` only for a label the user wants.
 

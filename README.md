@@ -105,10 +105,10 @@ And in the finished films, measured from the MP4's own pixels against those word
 
 | Film | Words timed | Median | 95 % within |
 |---|---|---|---|
-| Demo | 35 of 52 | 10 ms early | 61 ms |
-| Widescreen hook | 51 of 64 | 20 ms early | 37 ms |
-| Poster type | 24 of 29 | 28 ms early | 73 ms |
-| Quiet | 23 of 26 | 23 ms early | 50 ms |
+| Demo | 50 of 78 | 3 ms early | 64 ms |
+| Widescreen hook | 64 of 86 | 20 ms early | 37 ms |
+| Poster type | 31 of 40 | 27 ms early | 72 ms |
+| Quiet | 68 of 77 | 23 ms early | 43 ms |
 
 The other words sat inside a transition or could not be read by the checker. It lists them, so you can look.
 

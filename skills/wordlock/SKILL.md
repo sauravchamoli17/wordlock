@@ -52,20 +52,21 @@ What makes it good:
 - **Something new every 1 to 2.5 seconds** in a reel, less often in long form. New means a new picture, size or idea, not a wobble.
 - **Show, do not label.** For "a hundred and forty rockets", a counter. For three steps, a list. For a person or place, a real picture. A title that repeats the caption is a wasted scene.
 - **Change the shot size** between scenes: wide, medium, close. Never the same layout twice in a row.
+- **It must work with the sound off.** Keep captions on wherever a title or list does not already carry the sentence, list scenes included.
 - **Leave one calm moment.** A bare close-up makes the next graphic hit.
 - **Only what was said.** No invented numbers, quotes, logos or calls to action.
 
 Missing a picture? [references/broll.md](references/broll.md) covers free archives, generated B-roll through a connected tool, and asking before spending credits.
 
 ### 5. Look before you render
-`WL stills`, then open `work/stills.jpg`. It takes seconds. Read the notes it prints: they tell you when a title could not go behind the head, or when no face was found. Fix and repeat until each scene reads at a glance.
+`WL stills`, then open `work/stills.jpg`. It takes seconds. Read the notes it prints: they tell you when a title could not go behind the head, when no face was found, or when a caption had no room. Fix and repeat until each scene reads at a glance.
 
 ### 6. Render and measure
 `WL render --draft` for a fast half-size pass, `WL render` for the real one. Both finish with `check`, which measures the MP4 itself:
 - **FAIL**: fix it. Do not deliver with a FAIL.
 - **LOOK**: open `work/sheet.jpg` and decide. Say so if you leave one.
 
-Then look at `work/sheet.jpg` yourself. The numbers cannot see that something is dull, cramped or off topic. Ask: would I keep watching? Improve the weakest scene once before you show anyone.
+Then look at `work/sheet.jpg` yourself. The numbers cannot see that something is dull, cramped or off topic. Look closest at: the hair edge on a new background, a title waiting half finished, a scene with a large empty area, the frames around a transition. Ask: would I keep watching? Improve the weakest scene once before you show anyone.
 
 ### 7. Deliver, then iterate without breaking anything
 Send `final.mp4` (and `final.srt`). Say what you chose, what you left out and what you could not check: you can measure the sound but not hear it.

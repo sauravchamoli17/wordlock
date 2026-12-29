@@ -97,7 +97,6 @@
    "in": "morph",
    "speaker": "card",
    "window": "bottom",
-   "captions": false,
    "elements": [
     {
      "type": "list",
@@ -146,7 +145,7 @@
        "text": "succeed.",
        "role": "serif",
        "scale": 1.6,
-       "mark": "underline"
+       "plate": true
       }
      ]
     }

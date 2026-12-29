@@ -915,9 +915,8 @@ class Scene:
                         c.drawString(w["text"], w["x"], w["y"] + 2 * self.u, self.cap_font, sh)
             if cap.get("plate"):
                 for r in ph["rows"]:
-                    p = span(t, r[0]["on"] - LEAD, 0.16)
-                    if p > 0:
-                        right = max((w["x"] + w["w"] for w in r if t >= w["on"] - LEAD), default=r[0]["x"])
+                    if t >= r[0]["on"] - LEAD:                # no plate for a line nobody has started to say
+                        right = max(w["x"] + w["w"] for w in r if t >= w["on"] - LEAD)
                         pad = 0.28 * ph["lh"]
                         c.drawRoundRect(rect(r[0]["x"] - pad, r[0]["y"] - 0.80 * ph["lh"], right - r[0]["x"] + 2 * pad, ph["lh"] * 1.02),
                                         10 * self.u, 10 * self.u, paint(self.st.get(cap["plate"], cap["plate"])))

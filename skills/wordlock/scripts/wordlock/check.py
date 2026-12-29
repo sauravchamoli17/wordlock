@@ -115,6 +115,9 @@ def check(project, draft=False):
     # 2. The face, the edges, the words
     over = {k: v for k, v in info["over"].items() if v > 0.06}
     (fail if over else good).append("Graphics on the face: " + ", ".join(f"{k} ({v:.0%})" for k, v in over.items()) if over else "Nothing covers the face")
+    away = {k: v / fps for k, v in info.get("gone", {}).items() if v > 0.15 * fps}
+    if away:
+        fail.append("The speaker is not in the picture: " + ", ".join(f"{k} ({v:.1f} s)" for k, v in away.items()) + ". Trim the clip or use \"speaker\": \"hidden\"")
     x0, y0, x1, y1 = (0.05 * W, 0.10 * H, 0.92 * W, 0.82 * H) if H / W > 1.6 else (0.035 * W, 0.045 * H, 0.965 * W, 0.955 * H)
     out = sorted({f'{m["scene"]}: "{m["text"]}"' for m in text
                   if m["box"][0] < x0 or m["box"][1] < y0 or m["box"][2] > x1 or m["box"][3] > y1})

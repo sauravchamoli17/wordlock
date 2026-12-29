@@ -105,7 +105,7 @@ And in the finished films, measured from the MP4's own pixels against those word
 
 | Film | Words timed | Median | 95 % within |
 |---|---|---|---|
-| Demo | 33 of 52 | 17 ms early | 45 ms |
+| Demo | 35 of 52 | 10 ms early | 61 ms |
 | Widescreen hook | 51 of 64 | 20 ms early | 37 ms |
 | Poster type | 24 of 29 | 28 ms early | 73 ms |
 | Quiet | 23 of 26 | 23 ms early | 50 ms |

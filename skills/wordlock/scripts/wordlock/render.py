@@ -235,11 +235,12 @@ def job(g, out):
     tl, W, H, fps = plan["tl"], plan["W"], plan["H"], plan["fps"]
     fr = [tl.source(n) for n in range(g["f0"], g["f1"])]
     wr = Writer(out, W, H, fps)
-    over = []
+    over, gone = [], 0
     for n, (pic, m) in zip(range(g["f0"], g["f1"]), footage(fr)):
         if g["kind"] == "scene":
             sc = scene_at(g["a"])
             surf, o = sc.frame(n - sc.s["f0"], pic, m, came_from(g["a"]))
+            gone += m is not None and sc.s["speaker"] != "hidden" and float(np.mean(m)) < 2      # the matte is 0 to 255
             if o > 0.03:
                 over.append([n, round(o, 3)])
         else:
@@ -251,7 +252,7 @@ def job(g, out):
             continue
         wr.write(pixels(surf))
     wr.close()
-    save_json(str(out) + ".json", {"over": [[n - g["f0"], o] for n, o in over]})
+    save_json(str(out) + ".json", {"over": [[n - g["f0"], o] for n, o in over], "gone": int(gone)})
     return over
 
 
@@ -321,10 +322,11 @@ def render(project, draft=False, want="auto"):
                                  initargs=(str(project.path), scale, people)) as ex:
             for _ in ex.map(job, todo, [d / f'{g["key"]}.mp4' for g in todo]):
                 pass
-    over = {}
+    over, gone = {}, {}
     for g in segs:
-        for n, o in json.loads((d / f'{g["key"]}.mp4.json').read_text())["over"]:
-            sid = plan["scenes"][g["a"]]["id"]
+        seen, sid = json.loads((d / f'{g["key"]}.mp4.json').read_text()), plan["scenes"][g["a"]]["id"]
+        gone[sid] = gone.get(sid, 0) + seen.get("gone", 0)
+        for n, o in seen["over"]:
             over[sid] = max(over.get(sid, 0), o)
     listing = d / "list.txt"
     listing.write_text("".join(f"file '{g['key']}.mp4'\n" for g in segs))
@@ -337,7 +339,7 @@ def render(project, draft=False, want="auto"):
     marks = [m for s in laid for m in s.marks]
     save_json(project.work / ("draft.json" if draft else "final.json"), {
         "size": [plan["W"], plan["H"]], "fps": plan["fps"], "frames": plan["tl"].total, "tool": people["tool"],
-        "timing": project.heard["timing"], "levels": levels, "over": over, "marks": marks,
+        "timing": project.heard["timing"], "levels": levels, "over": over, "gone": gone, "marks": marks,
         "notes": [f'{s.s["id"]}: {n}' for s in laid for n in s.notes],
         "scenes": [{"id": s["id"], "f0": s["f0"], "f1": s["f1"], "in": s["in"], "speaker": s["speaker"],
                     "body": [s["f0"] + (HALF if i and moving_in(s) else 0),

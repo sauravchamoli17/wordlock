@@ -1,0 +1,10 @@
+{
+  "name": "wordlock",
+  "version": "1.0.0",
+  "description": "Edit talking-head videos with motion graphics, captions and titles behind the head that land on the exact spoken word.",
+  "author": {"name": "Saurav Chamoli", "url": "https://github.com/sauravchamoli17"},
+  "homepage": "https://github.com/sauravchamoli17/wordlock",
+  "repository": "https://github.com/sauravchamoli17/wordlock",
+  "license": "MIT",
+  "keywords": ["video-editing", "motion-graphics", "talking-head", "captions", "reels", "shorts", "tiktok"]
+}

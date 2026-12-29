@@ -1,0 +1,156 @@
+{
+ "size": [
+  1080,
+  1920
+ ],
+ "fps": 30,
+ "take": [
+  "2-78"
+ ],
+ "style": {
+  "ink": "#FFFFFF",
+  "accent": "#2F6DB5",
+  "plate": "#FFFFFF",
+  "plate_ink": "#111111",
+  "paper": "#F4F5F6",
+  "paper_ink": "#111111",
+  "sound": true,
+  "fonts": {
+   "serif": "InterTight-Medium.ttf"
+  }
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "camera": {
+    "move": "push"
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      "a lot of",
+      {
+       "text": "preparation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mission",
+   "at": "get ready",
+   "in": "whip-left",
+   "camera": {
+    "size": "medium",
+    "move": "push"
+   },
+   "elements": [
+    {
+     "type": "card",
+     "src": "launch.jpg",
+     "on": "mission",
+     "shrink": "students",
+     "place": "bottom"
+    }
+   ],
+   "captions": true,
+   "shade": 0.35
+  },
+  {
+   "id": "yet",
+   "at": "While",
+   "camera": {
+    "size": "close",
+    "move": "pull"
+   },
+   "shade": 0.3
+  },
+  {
+   "id": "mindset",
+   "at": "is a mindset",
+   "in": "zoom",
+   "camera": {
+    "size": "wide",
+    "move": "push",
+    "amount": 0.1
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      "mindset",
+      {
+       "text": "for success",
+       "role": "serif",
+       "plate": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "steps",
+   "at": "Be curious",
+   "in": "morph",
+   "speaker": "card",
+   "window": "bottom",
+   "captions": false,
+   "elements": [
+    {
+     "type": "list",
+     "items": [
+      {
+       "text": "Be curious"
+      },
+      {
+       "text": "Open mind"
+      },
+      {
+       "text": "Ask questions"
+      },
+      {
+       "text": "Ask for help"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crew",
+   "at": "Your crew",
+   "in": "whip-up",
+   "camera": {
+    "size": "medium",
+    "move": "push"
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "below",
+     "text": [
+      "your crew"
+     ],
+     "until": "wants"
+    },
+    {
+     "type": "title",
+     "place": "below",
+     "text": [
+      {
+       "text": "wants you to"
+      },
+      {
+       "text": "succeed.",
+       "role": "serif",
+       "scale": 1.6,
+       "mark": "underline"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

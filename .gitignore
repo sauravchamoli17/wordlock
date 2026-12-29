@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+work/
+final.mp4
+final.srt
+draft.mp4
+dist/
+.venv/

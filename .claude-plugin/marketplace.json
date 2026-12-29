@@ -1,0 +1,13 @@
+{
+  "name": "wordlock",
+  "owner": {"name": "Saurav Chamoli", "url": "https://github.com/sauravchamoli17"},
+  "metadata": {"description": "Wordlock, a Claude skill that edits talking-head videos on the spoken word."},
+  "plugins": [
+    {
+      "name": "wordlock",
+      "source": "./",
+      "description": "Edit talking-head videos with motion graphics, captions and titles behind the head that land on the exact spoken word.",
+      "category": "media"
+    }
+  ]
+}

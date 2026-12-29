@@ -41,9 +41,18 @@ def graphics_libraries():
             absent.append(name)
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if absent and cc:
+        import re
         STANDINS.mkdir(parents=True, exist_ok=True)
+        wants = set()
+        for mod in ("skia", "mediapipe"):
+            spec = importlib.util.find_spec(mod)
+            for f in ([] if not spec else [spec.origin] if spec.origin.endswith(".so") else Path(spec.origin).parent.rglob("*.so")):
+                nm = subprocess.run([shutil.which("nm") or "nm", "-D", "--undefined-only", str(f)], capture_output=True, text=True)
+                wants |= set(re.findall(r"\bU ((?:gl|egl)[A-Z]\w*)", nm.stdout))
+        code = "".join(f"void *{w}(void) {{ return 0; }}\n" for w in sorted(wants))
         for name in absent:
-            subprocess.run([cc, "-shared", f"-Wl,-soname,{name}", "-x", "c", "/dev/null", "-o", str(STANDINS / name)], check=True)
+            subprocess.run([cc, "-shared", "-fPIC", "-w", f"-Wl,-soname,{name}", "-x", "c", "-", "-o", str(STANDINS / name)],
+                           input=code, text=True, check=True)
     r = subprocess.run([sys.executable, "-c", "import wordlock, skia"], capture_output=True, text=True, cwd=HERE)
     if r.returncode:
         print(r.stderr.strip().splitlines()[-1])

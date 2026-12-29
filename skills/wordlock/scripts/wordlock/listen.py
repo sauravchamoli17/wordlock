@@ -56,7 +56,9 @@ def whisper(audio16, model="small", lang=None):
     words = []
     for s in segs:
         for w in s.words or []:
-            if norm(w.word):
+            if words and re.match(r"[.,]\d", w.word.strip()) and re.search(r"\d$", words[-1]["text"]):      # "22" ",000"
+                words[-1].update(text=words[-1]["text"] + w.word.strip(), end=float(w.end))
+            elif norm(w.word):
                 words.append({"text": w.word.strip(), "start": float(w.start), "end": float(w.end)})
     return words, info.language
 
@@ -236,7 +238,10 @@ def suggest(words):
                 while j + same < len(n) and same < gap and n[i + same] == n[j + same]:
                     same += 1
                 ended = re.search(r"[.!?]$", words[j - 1]["text"])
-                if same >= 4 or not ended:             # a finished sentence that repeats three words may be rhetoric
+                broke = words[j]["start"] - words[j - 1]["end"] > 0.2
+                # Three repeated words are often just how people talk: "in the ionosphere and variability in the ionosphere".
+                # A real restart breaks off first.
+                if same >= 4 or broke and not ended:
                     for k in range(i, j):
                         drop.setdefault(k, "earlier take")
                     i = j - 1

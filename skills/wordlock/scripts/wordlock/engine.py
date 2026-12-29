@@ -161,6 +161,13 @@ def cover(c, img, box, zoom=1.0, x=0.5, y=0.4, p=None):
     c.drawImageRect(img, src, box, SMOOTH, p or skia.Paint(AntiAlias=True))
 
 
+def even(phrase, most):
+    """Split a long phrase into parts of about the same length, so no part is one lost word."""
+    n = math.ceil(len(phrase) / most)
+    cuts = [round(k * len(phrase) / n) for k in range(n + 1)]
+    return [phrase[a:b] for a, b in zip(cuts, cuts[1:])]
+
+
 class Scene:
     """Everything that can be worked out once: layout, camera, where text is readable behind the head."""
 
@@ -260,7 +267,7 @@ class Scene:
     def rooms(self):
         """Framings to try for something behind the head: as shot, then lower with the plain wall above extended."""
         yield
-        if self.drop == 0 and all(q["wall"] < 9 for q in self.shots.values()):
+        if self.drop == 0 and (self.s["speaker"] == "cutout" or all(q["wall"] < 9 for q in self.shots.values())):
             for d in (0.04, 0.08, 0.12, 0.16, 0.20, 0.24):
                 self.drop = d
                 self.__dict__.pop("_cover", None)
@@ -298,7 +305,7 @@ class Scene:
     def plan_title(self, e):
         W, H, u = self.W, self.H, self.u
         x0, y0, x1, y1 = self.safe
-        place = e.get("place", "behind" if self.s["speaker"] == "full" else "top")
+        place = e.get("place", "behind" if self.s["speaker"] in ("full", "cutout") else "top")
         side = place in ("left", "right")
         maxw = (0.40 * W if side else (x1 - x0)) * e.get("width", 1)
         rows = []
@@ -363,7 +370,7 @@ class Scene:
 
         fx, fy, fw, fh = self.face
         chin = fy + fh
-        if place == "behind" and (self.s["speaker"] != "full" or self.people["cover"] is None):
+        if place == "behind" and (self.s["speaker"] not in ("full", "cutout") or self.people["cover"] is None):
             self.notes.append(f"title goes above instead of behind: "
                               + ("no cut-out here" if self.people["cover"] is None else "the speaker is not full frame"))
             place = "above"
@@ -460,7 +467,7 @@ class Scene:
         size = min(e.get("size", 420) * self.u, room / letters(text, f, -3)[1] * 100)
         cap = font(name, size, self.root).getMetrics().fCapHeight
         place = e.get("place", "behind")
-        if place == "behind" and (self.people["cover"] is None or self.s["speaker"] != "full"):
+        if place == "behind" and (self.people["cover"] is None or self.s["speaker"] not in ("full", "cutout")):
             place = "above"
         w = letters(text, font(name, size, self.root), -0.03 * size)[1]
         x = {"left": x0, "right": x1 - w}.get(e.get("place"), (self.W - w) / 2)
@@ -540,7 +547,7 @@ class Scene:
         words = self.plan["tl"].words[s["k0"]:s["k1"]]
         phrase, prev = [], None
         for k, w in enumerate(words, s["k0"]):
-            brk = prev and (re.search(r"[.!?,;:]$", prev["text"]) or w["t0"] - prev["t1"] > 0.35 or len(phrase) >= cap.get("words", 6))
+            brk = prev and (re.search(r"[.!?,;:]$", prev["text"]) or w["t0"] - prev["t1"] > 0.35)
             if brk and phrase:
                 self.phrases.append(phrase)
                 phrase = []
@@ -552,6 +559,7 @@ class Scene:
             prev = w
         if phrase:
             self.phrases.append(phrase)
+        self.phrases = [part for ph in self.phrases for part in even(ph, cap.get("words", 6))]
         out = []
         f = font(self.st["fonts"]["body"], cap["size"] * u, self.root)
         x0, y0, x1, y1 = self.safe
@@ -760,7 +768,7 @@ class Scene:
         target = f'{e.get("prefix", "")}{self.number(e, e["to"])}{e.get("suffix", "")}'
         text = target if p >= 1 else f'{e.get("prefix", "")}{self.number(e, v)}{e.get("suffix", "")}'
         pos, w = letters(text, f, -0.03 * e["size_px"])
-        x = {"left": e["x"], "right": e["x"] + e["w"] - w}.get(e["place"], e["x"] + (e["w"] - w) / 2)
+        x = e["x"] + e["w"] - w                     # grows to the left, so what follows the number stands still
         a = min(1, (t - a0) / 0.12) * (1 - out)
         c.save()
         if e["place"] == "behind":
@@ -922,7 +930,7 @@ class Scene:
         ons = [w["on"] for ln in e.get("lines", []) for w in ln["words"]] + [i["on"] for i in e.get("items", [])] + [e["on"]]
         if any(-LEAD - 0.03 <= t - o < 0.20 for o in ons) or t > e["end"] - 0.16:
             return True
-        return "shrink" in e and 0 <= t - e["shrink"] + LEAD < 0.55 or (e["type"] == "counter" and t < e["on"])
+        return "shrink" in e and 0 <= t - e["shrink"] + LEAD < 0.55
 
     def layer(self, els, t, captions=False):
         """Elements on a transparent sheet, with real sub-frame motion blur while they move fast."""

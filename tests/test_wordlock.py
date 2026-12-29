@@ -62,6 +62,18 @@ class Words(unittest.TestCase):
         w = words("um we we should go".split())
         self.assertEqual(listen.suggest(w), {0: "filler", 1: "repeated word"})
 
+    def test_a_phrase_people_repeat_on_purpose_is_not_a_retake(self):
+        said = "disruptions in the ionosphere and variability in the ionosphere can matter".split()
+        self.assertEqual(listen.suggest(words(said)), {})
+        retake = words("so in the old days in the old days we walked".split(), gap_after=[4])
+        self.assertEqual(sorted(listen.suggest(retake)), [1, 2, 3, 4])
+
+
+class Captions(unittest.TestCase):
+    def test_a_long_phrase_is_split_evenly(self):
+        self.assertEqual([len(p) for p in engine.even(list(range(7)), 6)], [4, 3])
+        self.assertEqual([len(p) for p in engine.even(list(range(6)), 6)], [6])
+
 
 class Edits(unittest.TestCase):
     def plan(self, scenes, **more):

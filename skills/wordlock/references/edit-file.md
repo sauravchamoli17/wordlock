@@ -63,7 +63,7 @@ Every element needs `on` (a title and a list find their own words). `until` is o
 {"type": "title", "place": "behind", "enter": "letters",
  "text": ["Creativity", {"text": "is not random", "role": "serif", "plate": true, "mark": "underline"}]}
 ```
-- `place`: `behind`, `above`, `below`, `top`, `bottom`, `center`, `left`, `right`. Behind looks for a height where the head overlaps the words and every letter can still be read. On a plain wall it adds headroom if there is none.
+- `place`: `behind`, `above`, `below`, `top`, `bottom`, `center`, `left`, `right`. Behind looks for a height where the head overlaps the words and every letter can still be read. On a plain wall, or with `"speaker": "cutout"`, it adds headroom if there is none.
 - Per line: `role` (`display`, `serif`, `condensed`, `body`), `plate`, `scale`, `color`, `fill` (stretch to full width), `case`, `mark`, `on`.
 - `enter`: `letters` rise, `slide`, `slam`, `fade`.
 - Keep it to 1 to 5 words. Words that were not said fail the check; add `"unsaid_ok": true` only for a label the user wants.

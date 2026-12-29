@@ -125,25 +125,42 @@ def align(audio16, script):
 def refine(words, audio16):
     """Whisper knows what was said but places word starts early, often by more than 100 ms. Align its own words
     against the sound, a phrase at a time, and take those starts instead. English."""
-    done, i, n = 0, 0, len(words)
+    i, n = 0, len(words)
+    audio16 = np.concatenate([audio16, np.zeros(8000, audio16.dtype)])      # a clip often ends on its last word
     dur = len(audio16) / 16000
+
+    def place(i, j):
+        a = max(0.0, words[i]["start"] - 0.35, words[i - 1]["end"] - 0.05 if i else 0.0)
+        b = min(dur, words[j - 1]["end"] + 0.35)
+        try:
+            got, _ = align(audio16[int(a * 16000):int(b * 16000)], " ".join(w["text"] for w in words[i:j]))
+        except ImportError:
+            raise
+        except Exception:
+            got = []
+        if len(got) != j - i:                                    # one word that does not fit fails the whole phrase
+            if j - i < 6:
+                return 0
+            mid = max(range(i + (j - i) // 3, j - (j - i) // 3), key=lambda k: words[k]["start"] - words[k - 1]["end"])
+            return place(i, mid) + place(mid, j)
+        done = 0
+        for w, g in zip(words[i:j], got):
+            late = a + g["start"] - w["start"]
+            # Further off than this and one of the two misheard. Whisper stretches a word over the silence before it,
+            # so a start later within that same word is fine.
+            if -0.65 < late < max(0.65, w["end"] - w["start"]):
+                w["start"], w["end"] = a + g["start"], max(a + g["end"], a + g["start"] + 0.04)
+                done += 1
+        return done
+
+    done = 0
     while i < n:
         j = i + 1
         while j < n and words[j]["end"] - words[i]["start"] < 24:
             if words[j]["start"] - words[j - 1]["end"] > 0.3 and words[j]["start"] - words[i]["start"] > 6:
                 break
             j += 1
-        a = max(0.0, words[i]["start"] - 0.35, words[i - 1]["end"] - 0.05 if i else 0.0)
-        b = min(dur, words[j - 1]["end"] + 0.35)
-        try:
-            got, _ = align(audio16[int(a * 16000):int(b * 16000)], " ".join(w["text"] for w in words[i:j]))
-        except Exception:
-            got = []
-        if len(got) == j - i:
-            for w, g in zip(words[i:j], got):
-                if abs(a + g["start"] - w["start"]) < 0.65:      # further than that and one of the two misheard
-                    w["start"], w["end"] = a + g["start"], max(a + g["end"], a + g["start"] + 0.04)
-                    done += 1
+        done += place(i, j)
         i = j
     for p, q in zip(words, words[1:]):                           # keep the order whatever happened above
         q["start"] = max(q["start"], p["start"] + 0.02)
@@ -256,16 +273,18 @@ def listen(audio16, script=None, model="small", lang=None, timing="auto"):
     if timing in ("auto", "whisper"):
         try:
             words, lang = whisper(audio16, model, lang)
-            how = "whisper"
+            how, why = "whisper", "Whisper-only timing was asked for." if lang == "en" else "The aligner covers English only: check sync by eye."
             if lang == "en" and timing == "auto":
                 try:
                     if refine(words, audio16) > 0.8 * len(words):
                         how = "whisper, aligned"
+                    else:
+                        why = "The aligner could not follow the sound well enough: check sync by eye."
                 except ImportError:
-                    pass
+                    why = "Install pocketsphinx (wl.py setup) to fix that."
             if how == "whisper":
                 notes.append("Word starts come from Whisper alone, which can place words 0.1 to 0.3 s early. "
-                             + ("Install pocketsphinx (wl.py setup) to fix that." if lang == "en" else "The aligner covers English only: check sync by eye."))
+                             + why)
             if script:
                 k = respell(words, script)
                 if k:

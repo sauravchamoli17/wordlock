@@ -62,6 +62,19 @@ class Words(unittest.TestCase):
         w = words("um we we should go".split())
         self.assertEqual(listen.suggest(w), {0: "filler", 1: "repeated word"})
 
+    def test_one_word_that_will_not_align_does_not_lose_the_others(self):
+        said = [{"text": t, "start": k * 0.5, "end": k * 0.5 + 0.4} for k, t in enumerate("a b c d e f g h i j k bad".split())]
+
+        def aligner(audio, script):
+            if "bad" in script:
+                raise ValueError("no path")
+            return [{"text": t, "start": 0.01 * k, "end": 0.01 * k + 0.01} for k, t in enumerate(script.split())], []
+        real, listen.align = listen.align, aligner
+        try:
+            self.assertGreaterEqual(listen.refine(said, listen.np.zeros(16000 * 7, "float32")), 1)
+        finally:
+            listen.align = real
+
     def test_a_phrase_people_repeat_on_purpose_is_not_a_retake(self):
         said = "disruptions in the ionosphere and variability in the ionosphere can matter".split()
         self.assertEqual(listen.suggest(words(said)), {})

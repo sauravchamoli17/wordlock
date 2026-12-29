@@ -28,7 +28,7 @@
 <td><img src="docs/ionosphere.webp" width="100%" alt="4:5 feed post on a dark ground with small titles that fade in behind the speaker's head"></td>
 </tr>
 <tr>
-<td><b>Poster type, 9:16.</b> Same raw clip as the one above. <a href="docs/much-faster.mp4">Watch</a> · <a href="examples/much-faster/edit.json">edit file</a></td>
+<td><b>Poster type, 9:16.</b> Same raw interview as the one above. <a href="docs/much-faster.mp4">Watch</a> · <a href="examples/much-faster/edit.json">edit file</a></td>
 <td><b>Quiet, 4:5.</b> <a href="docs/ionosphere.mp4">Watch</a> · <a href="examples/ionosphere/edit.json">edit file</a></td>
 </tr>
 </table>
@@ -106,8 +106,8 @@ And in the finished films, measured from the MP4's own pixels against those word
 | Film | Words timed | Median | 95 % within |
 |---|---|---|---|
 | Demo | 33 of 52 | 17 ms early | 45 ms |
-| Widescreen hook | 52 of 64 | 20 ms early | 37 ms |
-| Poster type | 24 of 29 | 25 ms early | 70 ms |
+| Widescreen hook | 51 of 64 | 20 ms early | 37 ms |
+| Poster type | 24 of 29 | 28 ms early | 73 ms |
 | Quiet | 23 of 26 | 23 ms early | 50 ms |
 
 The other words sat inside a transition or could not be read by the checker. It lists them, so you can look.

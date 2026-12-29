@@ -27,6 +27,31 @@ def missing(which):
     return [pip for mod, pip in which.items() if importlib.util.find_spec(mod) is None]
 
 
+def graphics_libraries():
+    """Linux without a desktop: make the missing graphics-driver libraries, empty, for this user only. See wordlock/__init__.py."""
+    import ctypes
+    import shutil
+
+    from wordlock import DRIVERS, STANDINS
+    absent = []
+    for name in DRIVERS:
+        try:
+            ctypes.CDLL(name)
+        except OSError:
+            absent.append(name)
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if absent and cc:
+        STANDINS.mkdir(parents=True, exist_ok=True)
+        for name in absent:
+            subprocess.run([cc, "-shared", f"-Wl,-soname,{name}", "-x", "c", "/dev/null", "-o", str(STANDINS / name)], check=True)
+    r = subprocess.run([sys.executable, "-c", "import wordlock, skia"], capture_output=True, text=True, cwd=HERE)
+    if r.returncode:
+        print(r.stderr.strip().splitlines()[-1])
+        print("\nThe drawing engine needs system libraries. Install them, then run setup again:\n"
+              "  sudo apt-get install -y libegl1 libgl1 libgles2 libfontconfig1")
+    return r.returncode == 0
+
+
 def setup(args):
     mac = {"Vision": "pyobjc-framework-Vision", "Quartz": "pyobjc-framework-Quartz"} if sys.platform == "darwin" else {}
     import shutil
@@ -46,6 +71,10 @@ def setup(args):
             if r.returncode:
                 print(f"  not available here: {pip}")
     importlib.invalidate_caches()
+    if sys.platform.startswith("linux") and not graphics_libraries():
+        return 1
+    for m in [m for m in sys.modules if m.split(".")[0] == "wordlock"]:      # load again, now with the stand-ins
+        del sys.modules[m]
     from wordlock import media, person
     print("\nffmpeg:      ", media.ffmpeg())
     tool = person.backend()

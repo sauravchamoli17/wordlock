@@ -1,6 +1,7 @@
 """Render scene by scene, in parallel, and reuse every scene that did not change."""
 import json
 import math
+import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -18,6 +19,8 @@ ENGINE = digest([(Path(__file__).with_name(f"{m}.py")).read_text() for m in ("en
 BLOCK = 150              # frames per cut-out block
 CHUNK = 90               # frames per render job
 HALF = 5                 # frames of a transition on each side of the change
+
+FRESH = multiprocessing.get_context("spawn")      # Linux copies the running process otherwise, and that can hang
 
 
 def workers():
@@ -70,7 +73,7 @@ class Project:
             print(f"Cutting out the speaker: {len(todo) * BLOCK / self.fps:.0f} s of footage", flush=True)
             jobs = [(str(self.proxy), w, h, mw, mh, b * BLOCK, max(1, min(BLOCK, total - b * BLOCK)), self.fps, str(d / f"{b}.mkv"), want)
                     for b in todo]
-            with ProcessPoolExecutor(min(len(jobs), workers())) as ex:
+            with ProcessPoolExecutor(min(len(jobs), workers()), mp_context=FRESH) as ex:
                 for first, rows, tool in ex.map(person.scan, jobs):
                     known["blocks"][str(first // BLOCK)] = rows
                     known["tool"] = tool
@@ -314,7 +317,7 @@ def render(project, draft=False, want="auto"):
     print(f'Rendering {new / plan["fps"]:.1f} s of {plan["tl"].total / plan["fps"]:.1f} s; the rest is unchanged.', flush=True)
     if todo:
         todo.sort(key=lambda g: g["f0"] - g["f1"])
-        with ProcessPoolExecutor(min(workers(), len(todo)), initializer=open_job,
+        with ProcessPoolExecutor(min(workers(), len(todo)), mp_context=FRESH, initializer=open_job,
                                  initargs=(str(project.path), scale, people)) as ex:
             for _ in ex.map(job, todo, [d / f'{g["key"]}.mp4' for g in todo]):
                 pass
@@ -359,7 +362,7 @@ def stills(project, per=3, want="auto"):
         for k in ([0.18, 0.55, 0.92] if per == 3 else np.linspace(0.08, 0.95, per)):
             pts.append(s["f0"] + min(n - 1, int(n * k)))
             tags.append(f'{s["id"]}  {pts[-1] / plan["fps"]:.1f}s')
-    with ProcessPoolExecutor(workers(), initializer=open_job, initargs=(str(project.path), 0.5, people)) as ex:
+    with ProcessPoolExecutor(workers(), mp_context=FRESH, initializer=open_job, initargs=(str(project.path), 0.5, people)) as ex:
         imgs = list(ex.map(still, pts, chunksize=per))
     out = project.work / "stills.jpg"
     sheet(imgs, tags, out)

@@ -192,7 +192,8 @@ class Scene:
     def safe_area(self):
         """Clear of the buttons and captions Reels, Shorts and TikTok draw on top."""
         W, H = self.W, self.H
-        return (0.065 * W, 0.115 * H, 0.90 * W, 0.80 * H) if self.tall else (0.05 * W, 0.06 * H, 0.95 * W, 0.94 * H)
+        full_screen = H / W > 1.6                       # 4:5 and square posts have nothing on top of them
+        return (0.065 * W, 0.115 * H, 0.90 * W, 0.80 * H) if full_screen else (0.05 * W, 0.06 * H, 0.95 * W, 0.94 * H)
 
     def frame_camera(self):
         """Size the shot from the measured face, once per clip so the picture never wobbles."""
@@ -225,7 +226,7 @@ class Scene:
         if s["speaker"] == "card":
             fx, fy, fw, fh = first["face"]
             z = min(self.box.width() / fw * 0.42, self.box.height() / fh * 0.52)
-            z = max(z, self.box.width() / self.W, self.box.height() / self.H)
+            z = max(z, self.box.width() / (self.sw * first["z"]), self.box.height() / (self.sh * first["z"]))
             self.face = (self.box.centerX() - fw * z / 2, self.box.top() + self.box.height() * 0.46 - fh * z / 2, fw * z, fh * z)
             self.top = self.box.top()
 

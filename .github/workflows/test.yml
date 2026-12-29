@@ -22,6 +22,7 @@ jobs:
       - name: Fast tests
         run: python -m unittest discover tests
       - name: Edit the example, offline timing
+        timeout-minutes: 10
         working-directory: examples/school-year
         run: |
           python ../../skills/wordlock/scripts/wl.py listen clip.mp4 --script script.txt --timing align | tee listen.txt

@@ -1,0 +1,168 @@
+{
+ "size": [
+  1920,
+  1080
+ ],
+ "fps": 30,
+ "take": [
+  "0-83"
+ ],
+ "style": {
+  "accent": "#27A08C",
+  "plate": "#FFFFFF",
+  "plate_ink": "#101314",
+  "paper": "#F4F5F5",
+  "paper_ink": "#101314",
+  "title_max": 210,
+  "max_still": 4.0,
+  "sound": true,
+  "fonts": {
+   "serif": "InterTight-Medium.ttf"
+  }
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "camera": {
+    "size": "wide",
+    "move": "push"
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "left",
+     "text": [
+      "predict",
+      {
+       "text": "space weather",
+       "plate": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sun",
+   "at": "it directly",
+   "in": "zoom",
+   "speaker": "card",
+   "window": "right",
+   "background": {
+    "image": "sun.jpg"
+   },
+   "captions": false,
+   "elements": [
+    {
+     "type": "title",
+     "place": "left",
+     "text": [
+      {
+       "text": "it directly",
+       "plate": true
+      },
+      {
+       "text": "affects",
+       "plate": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "three",
+   "at": "the safety",
+   "in": "cut",
+   "speaker": "card",
+   "window": "right",
+   "captions": false,
+   "elements": [
+    {
+     "type": "list",
+     "items": [
+      {
+       "text": "Our satellites",
+       "on": "satellites"
+      },
+      {
+       "text": "Our astronauts",
+       "on": "astronauts"
+      },
+      {
+       "text": "GPS navigation",
+       "on": "GPS"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "miles",
+   "at": "GOLD will be",
+   "in": "whip-left",
+   "camera": {
+    "size": "medium",
+    "move": "push"
+   },
+   "captions": true,
+   "elements": [
+    {
+     "type": "counter",
+     "from": 0,
+     "to": 22000,
+     "group": true,
+     "suffix": " miles",
+     "on": "miles",
+     "place": "left"
+    }
+   ]
+  },
+  {
+   "id": "half",
+   "at": "which means",
+   "in": "zoom",
+   "speaker": "card",
+   "window": "left",
+   "background": "#050608",
+   "captions": true,
+   "elements": [
+    {
+     "type": "card",
+     "src": "goes.jpg",
+     "on": "half",
+     "place": "right",
+     "ratio": 1.0
+    }
+   ]
+  },
+  {
+   "id": "hover",
+   "at": "and it will",
+   "camera": {
+    "size": "close",
+    "move": "pull"
+   }
+  },
+  {
+   "id": "below",
+   "at": "watching the",
+   "in": "whip-up",
+   "camera": {
+    "size": "wide",
+    "move": "push"
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "left",
+     "text": [
+      "dynamics of",
+      {
+       "text": "the atmosphere",
+       "plate": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

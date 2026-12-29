@@ -1,0 +1,124 @@
+{
+ "size": [
+  1080,
+  1920
+ ],
+ "fps": 30,
+ "take": [
+  "84-125"
+ ],
+ "style": {
+  "accent": "#111111",
+  "plate": "#111111",
+  "plate_ink": "#FFFFFF",
+  "paper": "#F1F1EF",
+  "paper_ink": "#111111",
+  "title_role": "condensed",
+  "title_case": "upper",
+  "enter": "slam",
+  "title_max": 330,
+  "sound": true,
+  "caption": {
+   "size": 60,
+   "case": "upper",
+   "plate": "#111111"
+  }
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "camera": {
+    "size": "medium",
+    "move": "push"
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "below",
+     "text": [
+      "I am excited"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upper",
+   "at": "information about",
+   "in": "whip-left",
+   "elements": [
+    {
+     "type": "media",
+     "src": "aurora.jpg",
+     "on": "information"
+    },
+    {
+     "type": "title",
+     "place": "center",
+     "text": [
+      {
+       "text": "the upper"
+      },
+      {
+       "text": "atmosphere",
+       "on": "upper"
+      }
+     ]
+    }
+   ],
+   "captions": false
+  },
+  {
+   "id": "faster",
+   "at": "much faster",
+   "in": "zoom",
+   "speaker": "cutout",
+   "background": "paper",
+   "captions": true,
+   "camera": {
+    "size": "wide",
+    "move": "push",
+    "amount": 0.12
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      "much",
+      "faster"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "at": "and we'll",
+   "in": "cut",
+   "camera": {
+    "size": "medium",
+    "move": "pull"
+   }
+  },
+  {
+   "id": "weather",
+   "at": "more like",
+   "in": "whip-up",
+   "speaker": "cutout",
+   "background": "#17414A",
+   "captions": true,
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      {
+       "text": "like the",
+       "color": "#FFFFFF"
+      },
+      "weather"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -14,6 +14,27 @@
 - **It checks its own work.** It measures the finished MP4: sync, contrast, covered faces, unsafe areas, words nobody said, loudness.
 - **Local and free.** No API key, no subscription, no upload, no browser engine.
 
+## More films it made
+
+<table>
+<tr>
+<td colspan="2"><img src="docs/space-weather.webp" width="100%" alt="Widescreen YouTube hook: a title beside the speaker, a solar flare, a list that builds, a counter that stops on 22,000 miles, the Earth"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Widescreen hook.</b> Counter, list, side windows. <a href="docs/space-weather.mp4">Watch with sound</a> · <a href="examples/space-weather/edit.json">edit file</a></td>
+</tr>
+<tr>
+<td width="42%"><img src="docs/much-faster.webp" width="100%" alt="Vertical short with huge condensed type behind the speaker, who is cut out on flat colour"></td>
+<td><img src="docs/ionosphere.webp" width="100%" alt="4:5 feed post on a dark ground with small titles that fade in behind the speaker's head"></td>
+</tr>
+<tr>
+<td><b>Poster type, 9:16.</b> Same raw clip as the one above. <a href="docs/much-faster.mp4">Watch</a> · <a href="examples/much-faster/edit.json">edit file</a></td>
+<td><b>Quiet, 4:5.</b> <a href="docs/ionosphere.mp4">Watch</a> · <a href="examples/ionosphere/edit.json">edit file</a></td>
+</tr>
+</table>
+
+<sub>All made from raw NASA interview clips with the files in <a href="examples">examples</a>.</sub>
+
 ## Install
 
 **Claude Code**
@@ -45,7 +66,7 @@ Then talk to it like an editor:
 
 The script is optional, but it gives the best timing and spelling. Style references are optional too. For a complex widescreen hook, a phone photo of a pencil storyboard works better than a page of description.
 
-**Try it without your own clip:** [`examples/school-year`](examples/school-year) is the demo above, ready to run.
+**Try it without your own clip:** [`examples`](examples) has all four films, ready to run and change.
 
 ## How it works
 
@@ -80,7 +101,16 @@ Speech recognisers are good at which words were said and less good at when. Word
 
 One video frame is 33 ms. This is two computer voices, 52 separate words each: easier than real speech, so read it as a comparison, not a promise. Run it yourself with [`tests/timing_benchmark.py`](tests/timing_benchmark.py).
 
-In the finished demo, measured from the MP4's own pixels, 31 of 51 on-screen words could be timed. The median was 17 ms early, and 95 % were within 47 ms of the word. The rest sat inside a transition or could not be read by the checker, and it lists them so you can look.
+And in the finished films, measured from the MP4's own pixels against those word times:
+
+| Film | Words timed | Median | 95 % within |
+|---|---|---|---|
+| Demo | 33 of 52 | 17 ms early | 45 ms |
+| Widescreen hook | 52 of 64 | 20 ms early | 37 ms |
+| Poster type | 24 of 29 | 25 ms early | 70 ms |
+| Quiet | 23 of 26 | 23 ms early | 50 ms |
+
+The other words sat inside a transition or could not be read by the checker. It lists them, so you can look.
 
 ![Contact sheet of the demo's six scenes, written by the check step](docs/check-sheet.jpg)
 

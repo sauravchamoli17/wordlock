@@ -1,0 +1,127 @@
+{
+ "size": [
+  1080,
+  1350
+ ],
+ "fps": 30,
+ "take": "auto",
+ "style": {
+  "accent": "#C9A24B",
+  "paper": "#15181B",
+  "paper_ink": "#F3F3F1",
+  "title_max": 150,
+  "enter": "fade",
+  "max_still": 4.0,
+  "depth": 0.3,
+  "caption": {
+   "size": 50
+  },
+  "sound": false,
+  "fonts": {
+   "serif": "InterTight-Medium.ttf"
+  }
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "speaker": "cutout",
+   "background": "paper",
+   "camera": {
+    "size": "wide",
+    "move": "push",
+    "amount": 0.05
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      "the ionosphere"
+     ]
+    },
+    {
+     "type": "media",
+     "src": "aurora.jpg",
+     "on": "upper atmosphere"
+    }
+   ]
+  },
+  {
+   "id": "where",
+   "at": "because that's",
+   "speaker": "card",
+   "window": "bottom",
+   "captions": false,
+   "elements": [
+    {
+     "type": "list",
+     "items": [
+      {
+       "text": "Satellites",
+       "on": "satellites"
+      },
+      {
+       "text": "Astronauts",
+       "on": "astronauts"
+      },
+      {
+       "text": "Communication",
+       "on": "communication"
+      },
+      {
+       "text": "Navigation",
+       "on": "navigation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "when",
+   "at": "And so when",
+   "camera": {
+    "size": "medium",
+    "move": "push",
+    "amount": 0.05
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      "disruptions"
+     ],
+     "until": "variability"
+    }
+   ],
+   "speaker": "cutout",
+   "background": "paper"
+  },
+  {
+   "id": "affect",
+   "at": "that can affect",
+   "speaker": "cutout",
+   "background": "paper",
+   "captions": false,
+   "camera": {
+    "size": "wide",
+    "move": "pull",
+    "amount": 0.05
+   },
+   "elements": [
+    {
+     "type": "title",
+     "place": "behind",
+     "text": [
+      "navigation"
+     ]
+    },
+    {
+     "type": "media",
+     "src": "sat.jpg",
+     "on": "communication"
+    }
+   ]
+  }
+ ]
+}
